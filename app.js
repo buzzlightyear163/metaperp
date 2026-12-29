@@ -46,7 +46,7 @@ async function quick() {
   if (document.hidden || !S.metas.length) return;
   const ids = [...new Set([S.cur, ...A.pos.map(p => p.id)])], mints = [...new Set(ids.flatMap(i => Object.keys(meta(i)?.units || {})))].slice(0, 48);
   try {
-    for (let i = 0; i < mints.length; i += 8) { const best = {}; for (const q of await json("https://api.dexscreener.com/tokens/v1/solana/" + mints.slice(i, i + 8).join(","))) { const m = q.baseToken.address, l = q.liquidity?.usd || 0; if (+q.priceUsd > 0 && !(best[m]?.l > l)) best[m] = { l, p: +q.priceUsd }; }
+    for (let i = 0; i < mints.length; i += 8) { const best = {}; for (const q of await json("https://api.dexscreener.com/tokens/v1/solana/" + mints.slice(i, i + 8).join(","))) { const m = q.baseToken.address, l = q.liquidity?.usd || 0; const p = q.marketCap || q.fdv; if (p > 0 && !(best[m]?.l > l)) best[m] = { l, p }; }
       for (const m in best) { const ref = S.px[m]?.p || S.metas.find(x => x.last[m])?.last[m]; if (ref && best[m].p < ref * 3 && best[m].p > ref / 3) S.px[m] = { p: best[m].p, t: Date.now() }; } }
     ids.map(meta).filter(Boolean).forEach(relevel); settle(); draw();
   } catch {}
