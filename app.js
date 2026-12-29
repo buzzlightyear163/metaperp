@@ -109,7 +109,7 @@ let held = false, late = false; addEventListener("pointerdown", () => held = tru
 function listed() { const q = S.find.toLowerCase(), l = S.metas.filter(m => !q || [m.label, ...m.coins.flatMap(c => [c.name, c.sym, c.mint])].some(x => x.toLowerCase().includes(q))); return S.sort === "vol" ? l : [...l].sort((a, b) => S.sort === "up" ? b.h1 - a.h1 : a.h1 - b.h1); }
 function draw() {
   if (held) { late = true; return; }
-  hero();
+  hero(); countdown();
   $("#eq").textContent = usd(A.cash + open()); $("#fr").textContent = usd(free()); const m = cur();
   if (!m) { put($("#mk"), `<div class="hd"><span>Meta</span></div><p class="none">The first metas show up here as soon as they are listed.</p>`); $("#bar").innerHTML = ""; ticket(); positions(); return; }
   const at = $("#mk").scrollTop, ax = $("#mk").scrollLeft;
@@ -181,7 +181,8 @@ function board() {
   put($("#past"), past.length ? `<h3>Paid out</h3><ul>` + past.map(p => `<li><b>${clock(p.r)}</b><span>${p.win.map(w => `${esc(w.n)} <i>${sol(w.sol)}</i>`).join(", ")}</span><a href="https://solscan.io/tx/${esc(p.sig)}" target="_blank" rel="noopener">See payment</a></li>`).join("") + "</ul>" : L.length ? `<h3>Last hour</h3><ul>` + `<li><b>${clock(S.last.r)}</b><span>${L.map(t => `${esc(t.n)} <i>${pct(t.r)}</i>`).join(", ")}</span></li></ul>` : "");
   for (const [i, v] of [["#nick", A.name], ["#wal", A.wallet]]) if (v && !$(i).value && document.activeElement !== $(i)) $(i).value = v; if (A.name) $("#join button").textContent = "Save";
 }
-function tickRound() { const s = Math.ceil((HOUR - Date.now() % HOUR) / 1e3), t = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); document.querySelectorAll(".left").forEach(e => { e.textContent = t; e.classList.toggle("hot", s <= 300); }); if (S.metas.length && turn()) draw(); }
+function countdown() { const s = Math.ceil((HOUR - Date.now() % HOUR) / 1e3), t = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); document.querySelectorAll(".left").forEach(e => { e.textContent = t; e.classList.toggle("hot", s <= 300); }); }
+function tickRound() { countdown(); if (S.metas.length && turn()) draw(); }
 setInterval(tickRound, 1e3);
 $("#join").onsubmit = async e => {
   e.preventDefault(); const say = t => $("#jn").textContent = t, name = $("#nick").value.trim(), wallet = $("#wal").value.trim(); if (name.length < 2) return say("The name needs at least two characters."); if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return say("That is not a Solana address. Copy it from your wallet and paste it here.");
