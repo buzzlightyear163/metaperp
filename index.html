@@ -1,1 +1,48 @@
-<!doctype html><title>METAPERP</title>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METAPERP: long or short the meta itself</title>
+<meta name="description" content="Every trending theme on Solana as one live index. Go long the metas heating up, short the ones that are done. Paper money, no wallet.">
+<meta property="og:title" content="METAPERP: long or short the meta itself"><meta property="og:description" content="Every trending theme on Solana as one live index. Go long or short on paper."><meta property="og:image" content="https://metaperp.fun/img/og.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0B1117">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header class="nav" id="nav"><a class="logo" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V4l9 9 9-9v16" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="bevel"/></svg>METAPERP</a>
+<nav><a href="#terminal">Terminal</a><a href="#how">How it works</a><a href="#phone">On your phone</a><a href="#metas">Metas</a><a href="#faq">Questions</a></nav>
+<div class="nr"><a id="xl" hidden target="_blank" rel="noopener">X</a><a class="btn sm" href="#terminal">Open terminal</a></div></header>
+<main id="top">
+<section class="hero" id="hero"><canvas id="city" aria-hidden="true"></canvas>
+<div class="ht"><h1>Long or short<br>the meta itself.</h1>
+<p>Every trending theme on Solana is one live index. Go long the ones heating up. Short the ones that are done.</p>
+<div class="cta"><a class="btn" href="#terminal">Start with $10,000 on paper</a><a class="btn ghost" href="#how">See how it works</a></div></div>
+<p class="key" id="key"></p></section>
+
+<section class="ts" id="terminal"><h2 class="vh">Terminal</h2><div class="frame" id="frame">
+<div class="tb"><b>Terminal</b><span class="st" id="st" role="status">Connecting</span><div class="acc"><span>Equity<b id="eq">$10,000</b></span><span>Free margin<b id="fr">$10,000</b></span><span class="paper">Paper trading</span></div></div>
+<div class="term"><section class="mk" id="mk" aria-label="Metas"></section><section class="bar" id="bar"></section>
+<section class="ch" id="ch"><div class="tf" id="tf"></div><svg id="svg" role="img"></svg></section>
+<aside class="right"><div class="tk"><div class="ls" id="ls"><button data-s="1">Long</button><button data-s="-1">Short</button></div>
+<label for="mar">Margin<b id="av"></b></label><div class="inp"><span>$</span><input id="mar" inputmode="numeric" autocomplete="off" value="500"></div><div class="q" id="q"><button data-p=".1">10%</button><button data-p=".25">25%</button><button data-p=".5">50%</button><button data-p="1">Max</button></div>
+<label for="lev">Leverage<b id="lv"></b></label><input id="lev" type="range" min="1" max="10" value="5"><div class="sum" id="sum"></div><button class="go" id="go"></button><p class="fine" id="fine" aria-live="polite">Paper money. No wallet needed.</p></div><div class="bk" id="bk"></div></aside>
+<section class="pos" id="pos"></section></div></div></section>
+
+<section class="story" id="how"><div class="pin"><canvas id="sky" aria-hidden="true"></canvas><h2 class="vh">How it works</h2>
+<ol id="steps"><li><h3>Coins launch all day.</h3><p>METAPERP scans new Solana coins every minute and reads their names and tickers.</p></li>
+<li><h3>The same story becomes one meta.</h3><p>Coins about the same thing are pulled together, copies included. Perps with perps, dogs with dogs.</p></li>
+<li><h3>The meta becomes an index.</h3><p>Its biggest coins go into one basket. No coin weighs more than 40% when the basket is set, so one rug does not decide the chart.</p></li>
+<li><h3>You pick a side.</h3><p>Long if the story has legs. Short if it is over. Your PnL moves with the whole meta, not with one coin.</p></li></ol></div></section>
+
+<section class="ph" id="phone"><div class="pin"><div class="pt"><h2>The whole meta<br>in one thumb.</h2><ol id="psteps"><li><b>See what is moving</b><span>Every listed meta, sorted by the last hour of volume.</span></li><li><b>Pick a side</b><span>Margin, leverage and liquidation on one screen.</span></li><li><b>Watch it run</b><span>Close whenever you want. It takes one tap.</span></li></ol></div>
+<div class="pw"><div class="device" id="device"><div class="scr"><div class="sb"><span id="clock">12:00</span><i></i></div><div class="track" id="track"><div class="pg" id="p1"></div><div class="pg" id="p2"></div><div class="pg" id="p3"></div></div></div></div></div></div></section>
+
+<section class="metas" id="metas"><div class="mh"><h2>Listed right now</h2><p id="scan"></p></div><div id="rows"></div></section>
+
+<section class="faq" id="faq"><h2>Questions</h2><div>
+<details><summary>Is this real money?</summary><p>No. You start with $10,000 on paper and can’t deposit or withdraw anything. Your positions are saved in this browser, so clearing it resets your account.</p></details>
+<details><summary>Where do the prices come from?</summary><p>From live market data for each coin in the basket, through DexScreener and Jupiter. Open positions and the meta you are looking at update every few seconds.</p></details>
+<details><summary>How is an index calculated?</summary><p>Up to ten coins go into a basket, weighted by market cap with a 40% limit per coin. The basket is reset every hour. An index is set to 100 when it is listed, and candles from before that are rebuilt from the coins’ own prices.</p></details>
+<details><summary>When does a meta get listed?</summary><p>When at least three coins with real holders and volume share the same story. If a meta goes quiet for three hours it is delisted, and open positions settle at its last index value.</p></details>
+<details><summary>Can I get liquidated?</summary><p>Yes. If the index moves far enough against you, the margin for that position is gone. The liquidation level is shown before you open.</p></details>
+<details><summary>What comes next?</summary><p>A public leaderboard and a shareable card for the meta of the day.</p></details></div></section>
+
+<section class="end"><h2>Every meta ends.<br>Pick your side first.</h2><div class="cta"><a class="btn" href="#terminal">Open terminal</a></div><div id="ca"></div></section></main>
+<footer><span class="logo">METAPERP</span><p>Paper trading only. Metas are grouped automatically and can be wrong. Not financial advice.</p></footer>
+<script src="/config.js"></script><script src="/app.js"></script><script src="/scene.js"></script></body></html>
