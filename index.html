@@ -27,7 +27,7 @@
 <section class="story" id="how"><div class="pin"><canvas id="sky" aria-hidden="true"></canvas><h2 class="vh">How it works</h2>
 <ol id="steps"><li><h3>Coins launch all day.</h3><p>METAPERP scans new Solana coins every minute and reads their names and tickers.</p></li>
 <li><h3>The same story becomes one meta.</h3><p>Coins about the same thing are pulled together, copies included. Perps with perps, dogs with dogs.</p></li>
-<li><h3>The meta becomes an index.</h3><p>Its biggest coins go into one basket. No coin weighs more than 40% when the basket is set, so one rug does not decide the chart.</p></li>
+<li><h3>The meta becomes an index.</h3><p>Its biggest coins go into one basket. Weights are capped, so one coin can never be the whole chart.</p></li>
 <li><h3>You pick a side.</h3><p>Long if the story has legs. Short if it is over. Your PnL moves with the whole meta, not with one coin.</p></li></ol></div></section>
 
 <section class="ph" id="phone"><div class="pin"><div class="pt"><h2>The whole meta<br>in one thumb.</h2><ol id="psteps"><li><b>See what is moving</b><span>Every listed meta, sorted by the last hour of volume.</span></li><li><b>Pick a side</b><span>Margin, leverage and liquidation on one screen.</span></li><li><b>Watch it run</b><span>Close whenever you want. It takes one tap.</span></li></ol></div>
@@ -38,8 +38,8 @@
 <section class="faq" id="faq"><h2>Questions</h2><div>
 <details><summary>Is this real money?</summary><p>No. You start with $10,000 on paper and can’t deposit or withdraw anything. Your positions are saved in this browser, so clearing it resets your account.</p></details>
 <details><summary>Where do the prices come from?</summary><p>From live market data for each coin in the basket, through DexScreener and Jupiter. Open positions and the meta you are looking at update every few seconds.</p></details>
-<details><summary>How is an index calculated?</summary><p>Up to ten coins go into a basket, weighted by market cap with a 40% limit per coin. The basket is reset every hour. An index is set to 100 when it is listed, and candles from before that are rebuilt from the coins’ own prices.</p></details>
-<details><summary>When does a meta get listed?</summary><p>When at least three coins with real holders and volume share the same story. If a meta goes quiet for three hours it is delisted, and open positions settle at its last index value.</p></details>
+<details><summary>How is an index calculated?</summary><p>Up to ten coins go into a basket, weighted by market cap with a limit of 40% per coin, or 60% when there are only two. The basket is reset every hour. An index is set to 100 when it is listed, and candles from before that are rebuilt from the coins’ own prices.</p></details>
+<details><summary>When does a meta get listed?</summary><p>When at least two living coins with real holders and volume share the same story. If a meta goes quiet for three hours it is delisted, and open positions settle at its last index value.</p></details>
 <details><summary>Can I get liquidated?</summary><p>Yes. If the index moves far enough against you, the margin for that position is gone. The liquidation level is shown before you open.</p></details>
 <details><summary>What comes next?</summary><p>A public leaderboard and a shareable card for the meta of the day.</p></details></div></section>
 
