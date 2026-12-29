@@ -8,7 +8,7 @@ const pics = c => { const d = `https://dd.dexscreener.com/ds-data/tokens/solana/
 const hue = m => [...m.slice(0, 6)].reduce((n, c) => n * 31 + c.charCodeAt() | 0, 7) >>> 0, tint = m => ["#2E6E93", "#3E8FB8", "#4B6275", "#5FA9CC", "#35505F"][hue(m) % 5];
 const logo = c => { const [a, b = ""] = pics(c); return `<span class="cl" style="--c:${tint(c.mint)}" data-l="${esc((c.sym || "?").slice(0, 2))}"><img src="${esc(a)}" data-b="${esc(b)}" alt="" loading="lazy" decoding="async"></span>`; };
 document.addEventListener("error", e => { const i = e.target; if (i.tagName !== "IMG" || !i.closest(".cl")) return; if (i.dataset.b) { i.src = i.dataset.b; i.dataset.b = ""; } else i.remove(); }, true);
-const S = { feed: [], metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, kind: "c", bars: 0, pan: 0, find: "", sort: "vol", plan: false, tab: "open", px: {}, scanned: 0 };
+const S = { crowd: {}, top: [], players: 0, feed: [], metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, kind: "c", bars: 0, pan: 0, find: "", sort: "vol", plan: false, tab: "open", px: {}, scanned: 0 };
 const KEY = "metaperp1"; let A = { cash: 1e4, pos: [], done: [] };
 try { const a = JSON.parse(localStorage.getItem(KEY)); if (a && Array.isArray(a.pos) && Array.isArray(a.done) && Number.isFinite(a.cash)) A = a; } catch {}
 const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
@@ -17,7 +17,7 @@ const meta = id => S.metas.find(m => m.id === id), cur = () => meta(S.cur) || S.
 const mark = p => { const m = meta(p.id); return m && m.listed === p.listed ? m.level : p.last; };
 const pnl = (p, v = mark(p)) => Math.max(-1, p.s * (v / p.e - 1) * p.l) * p.mar, liq = (e, s, l) => e * (1 - s / l), used = () => A.pos.reduce((a, p) => a + p.mar, 0), open = () => A.pos.reduce((a, p) => a + pnl(p), 0);
 const free = () => Math.max(0, Math.floor(A.cash - used() + Math.min(0, open()))), margin = () => Math.min(free(), +$("#mar").value.replace(/\D/g, "") || 0);
-function finish(p, v, why) { const g = pnl(p, v); A.cash += g; A.pos.splice(A.pos.indexOf(p), 1); A.done.unshift({ label: p.label, s: p.s, l: p.l, mar: p.mar, e: p.e, x: v, g, why, t: Date.now() }); A.done.length = Math.min(A.done.length, 50); }
+function finish(p, v, why) { const g = pnl(p, v); A.cash += g; A.pos.splice(A.pos.indexOf(p), 1); A.done.unshift({ label: p.label, s: p.s, l: p.l, mar: p.mar, e: p.e, x: v, g, why, t: Date.now(), id: p.id, spark: (meta(p.id)?.spark || []).slice(-24), coins: (meta(p.id)?.coins || []).slice(0, 5).map(c => ({ mint: c.mint, sym: c.sym, icon: c.icon })) }); A.done.length = Math.min(A.done.length, 50); }
 // Which rule closes a position when the index touches hi and lo. The bad outcome wins when both are touched.
 function stopped(p, hi, lo) {
   const L = p.l === 1 && p.s > 0 ? 0 : liq(p.e, p.s, p.l), under = v => p.s > 0 ? lo <= v : hi >= v, over = v => p.s > 0 ? hi >= v : lo <= v;
@@ -47,7 +47,7 @@ function relevel(m) { let v = 0; for (const [x, u] of Object.entries(m.units)) {
 let first = true;
 async function load() {
   try {
-    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.feed = d.feed || []; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
+    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.feed = d.feed || []; S.crowd = d.crowd || {}; S.top = d.top || []; S.players = d.players || 0; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
     const old = Date.now() - d.at > 3e5; $("#st").textContent = old ? "Prices are a few minutes behind" : "Live"; $("#st").classList.toggle("ok", !old);
     if (S.cur) await loadCandles(S.cur); settle(); draw(); dispatchEvent(new CustomEvent("metas", { detail: first })); if (first) { first = false; catchUp(); quick(); }
   } catch { $("#st").textContent = "No contact with the markets. Trying again."; $("#st").classList.remove("ok"); if (first) draw(); }
@@ -55,7 +55,7 @@ async function load() {
 // Between server updates the coins in view are priced straight from DexScreener.
 async function quick() {
   if (document.hidden || !S.metas.length) return;
-  const ids = [...new Set([S.cur, ...A.pos.map(p => p.id)])], mints = [...new Set(ids.flatMap(i => Object.keys(meta(i)?.units || {})))].slice(0, 48);
+  const ids = [...new Set([S.cur, quickId(), ...A.pos.map(p => p.id)].filter(Boolean))], mints = [...new Set(ids.flatMap(i => Object.keys(meta(i)?.units || {})))].slice(0, 48);
   try {
     for (let i = 0; i < mints.length; i += 8) { const best = {}; for (const q of await json("https://api.dexscreener.com/tokens/v1/solana/" + mints.slice(i, i + 8).join(","))) { const m = q.baseToken.address, l = q.liquidity?.usd || 0; const p = q.marketCap || q.fdv; if (p > 0 && !(best[m]?.l > l)) best[m] = { l, p }; }
       for (const m in best) { const ref = S.px[m]?.p || S.metas.find(x => x.last[m])?.last[m]; if (ref && best[m].p < ref * 3 && best[m].p > ref / 3) S.px[m] = { p: best[m].p, t: Date.now() }; } }
@@ -93,8 +93,10 @@ function chart() {
 }
 const pc = id => { const v = parseFloat($(id).value.replace(",", ".")); return v > 0 ? v / 100 : 0; };
 function plan(m) { const t = pc("#tp"), l = pc("#sl"), e = m.level; return { L: S.lev === 1 && S.side > 0 ? 0 : liq(e, S.side, S.lev), tp: t && t * S.side > -1 ? e * (1 + S.side * t) : 0, sl: l ? e * (1 - S.side * l) : 0 }; }
+const crowdText = id => { const [l, s] = S.crowd[id] || [0, 0], n = l + s; return !n ? "" : n < 5 ? `${l} long, ${s} short` : l >= s ? `${Math.round(l / n * 100)}% are long` : `${Math.round(s / n * 100)}% are short`; };
 function ticket() {
   const m = cur(), g = margin(), go = $("#go"); $("#av").textContent = usd(free()) + " free"; $("#lv").textContent = S.lev + "x"; document.querySelectorAll("#ls button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.s === S.side));
+  const cw = m && S.crowd[m.id], ct = m && crowdText(m.id); put($("#crowd"), ct ? `<div><span>Traders here</span><b>${ct}</b></div><i style="--l:${cw[0] / (cw[0] + cw[1]) * 100}"></i>` : "");
   go.disabled = !m || g < 1; go.className = "go" + (S.side < 0 ? " s" : ""); if (!m) { go.textContent = "Waiting for markets"; $("#sum").innerHTML = ""; return; }
   go.textContent = free() < 1 ? "No free margin" : g < 1 ? "Enter a margin" : `${S.side > 0 ? "Long" : "Short"} ${m.label}`;
   const pl = plan(m); $("#sum").innerHTML = [["Position size", usd(g * S.lev)], ["Entry", num(m.level)], ["Liquidation", S.lev === 1 && S.side > 0 ? "None" : num(liq(m.level, S.side, S.lev))], [`If ${m.label} ${S.side > 0 ? "gains" : "drops"} 10%`, usd(g * S.lev * .1, 1)], ...(pl.tp > 0 ? [["Take profit at " + num(pl.tp), usd(pnl({ s: S.side, e: m.level, l: S.lev, mar: g }, pl.tp), 1)]] : []), ...(pl.sl > 0 ? [["Stop loss at " + num(pl.sl), usd(pnl({ s: S.side, e: m.level, l: S.lev, mar: g }, pl.sl), 1)]] : [])].map(a => `<div><span>${esc(a[0])}</span><b>${a[1]}</b></div>`).join("");
@@ -103,6 +105,7 @@ let held = false, late = false; addEventListener("pointerdown", () => held = tru
 function listed() { const q = S.find.toLowerCase(), l = S.metas.filter(m => !q || [m.label, ...m.coins.flatMap(c => [c.name, c.sym, c.mint])].some(x => x.toLowerCase().includes(q))); return S.sort === "vol" ? l : [...l].sort((a, b) => S.sort === "up" ? b.h1 - a.h1 : a.h1 - b.h1); }
 function draw() {
   if (held) { late = true; return; }
+  hero();
   $("#eq").textContent = usd(A.cash + open()); $("#fr").textContent = usd(free()); const m = cur();
   if (!m) { put($("#mk"), `<div class="hd"><span>Meta</span></div><p class="none">The first metas show up here as soon as they are listed.</p>`); $("#bar").innerHTML = ""; ticket(); positions(); return; }
   const at = $("#mk").scrollTop, ax = $("#mk").scrollLeft;
@@ -116,7 +119,7 @@ function positions() {
   const row = c => "<tr>" + c.map((x, i) => `<td${x[1] ? ` class="${x[1]}"` : ""}>${x[0]}</td>`).join("") + "</tr>", side = p => [`${p.s > 0 ? "Long" : "Short"} ${p.l}x`, cls(p.s)];
   if (t) h += A.pos.length ? `<table><tr><th>Meta</th><th>Side</th><th>Size</th><th>Entry</th><th>Now</th><th>Liquidation</th><th>TP / SL</th><th>PnL</th><th></th></tr>` + A.pos.map((p, i) => { const g = pnl(p); return row([[esc(p.label)], side(p), [usd(p.mar * p.l)], [num(p.e)], [num(mark(p))], [p.l === 1 && p.s > 0 ? "None" : num(liq(p.e, p.s, p.l))], [`${p.tp ? num(p.tp) : "–"} / ${p.sl ? num(p.sl) : "–"}`], [`${usd(g, 1)} (${pct(g / p.mar * 100)})`, cls(g)], [`<button data-x="${i}">Close</button>`]]); }).join("") + "</table>" : `<p class="none">No open positions. Pick a meta, choose a side and open your first one.</p>`;
   else if (S.tab === "coins") { const m = cur(); h += m ? `<table><tr><th>Coin</th><th>Last hour</th><th>Volume, 24h</th><th>Mcap</th><th>Weight</th></tr>` + m.coins.map(c => row([[`<a href="https://dexscreener.com/solana/${esc(c.mint)}" target="_blank" rel="noopener">${logo(c)}${esc(c.name)}</a>`], [c.h1 == null ? "–" : pct(c.h1), c.h1 == null ? "" : cls(c.h1)], [kk(c.v24)], [kk(c.mc)], [c.w < 1 ? "&lt;1%" : Math.round(c.w) + "%"]])).join("") + "</table>" : ""; }
-  else h += A.done.length ? `<table><tr><th>Meta</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>How</th><th>PnL</th></tr>` + A.done.map(p => row([[esc(p.label)], side(p), [usd(p.mar * p.l)], [num(p.e)], [num(p.x)], [p.why], [usd(p.g, 1), cls(p.g)]])).join("") + "</table>" : `<p class="none">Trades you close show up here.</p>`;
+  else h += A.done.length ? `<table><tr><th>Meta</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>How</th><th>PnL</th><th></th></tr>` + A.done.map((p, i) => row([[esc(p.label)], side(p), [usd(p.mar * p.l)], [num(p.e)], [num(p.x)], [p.why], [usd(p.g, 1), cls(p.g)], [`<button data-y="${i}">Share</button>`]])).join("") + "</table>" : `<p class="none">Trades you close show up here.</p>`;
   put($("#pos"), h);
 }
 async function pick(id, side) { S.cur = id; S.hov = null; S.pan = 0; S.bars = 0; if (side) S.side = side; draw(); await loadCandles(id); draw(); quick(); }
@@ -125,8 +128,13 @@ $("#mk").onclick = e => { const b = e.target.closest(".m"); if (b) pick(b.datase
 $("#ls").onclick = e => { if (e.target.dataset.s) { S.side = +e.target.dataset.s; ticket(); } };
 $("#mar").oninput = ticket; $("#lev").oninput = e => { S.lev = +e.target.value; ticket(); };
 $("#q").onclick = e => { if (e.target.dataset.p) { $("#mar").value = Math.floor(free() * e.target.dataset.p); ticket(); } };
-$("#go").onclick = () => { const m = cur(), g = margin(); if (!m || g < 1) return; A.pos.unshift({ id: m.id, listed: m.listed, label: m.label, s: S.side, mar: g, l: S.lev, e: m.level, last: m.level, t: Date.now(), tp: plan(m).tp, sl: plan(m).sl }); S.tab = "open"; save(); draw(); note(`Opened ${S.side > 0 ? "long" : "short"} ${m.label} ${S.lev}x at ${num(m.level)}.`); };
-$("#pos").onclick = e => { const { x, t } = e.target.dataset; if (t) { S.tab = t; positions(); } else if (x) { const p = A.pos[+x], g = pnl(p); finish(p, mark(p), "Closed"); save(); draw(); note(`Closed ${p.label} at ${usd(g, 1)}.`); } };
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+if (!A.secret) { A.secret = rid() + rid() + rid(); save(); }
+const send = o => fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: A.secret, ...o }), keepalive: true }).then(async r => ({ ok: r.ok, ...await r.json() })).catch(() => ({ ok: false }));
+function enter(m, s, mar, l, tp = 0, sl = 0) { const p = { k: rid(), id: m.id, listed: m.listed, label: m.label, s, mar, l, e: m.level, last: m.level, t: Date.now(), tp: tp && tp * s > -1 ? m.level * (1 + s * tp) : 0, sl: sl ? m.level * (1 - s * sl) : 0 }; A.pos.unshift(p); S.tab = "open"; save(); send({ op: "open", k: p.k, id: m.id, side: s, mar, lev: l, tp, sl }); draw(); quick(); return p; }
+function leave(p) { if (!A.pos.includes(p)) return; if (p.k) send({ op: "close", k: p.k }); finish(p, mark(p), "Closed"); save(); draw(); share(A.done[0]); }
+$("#go").onclick = () => { const m = cur(), g = margin(); if (!m || g < 1) return; const p = enter(m, S.side, g, S.lev, pc("#tp"), pc("#sl")); note(`Opened ${p.s > 0 ? "long" : "short"} ${p.label} ${p.l}x at ${num(p.e)}.`); };
+$("#pos").onclick = e => { const { x, t, y } = e.target.dataset; if (t) { S.tab = t; positions(); } else if (x) leave(A.pos[+x]); else if (y) share(A.done[+y]); };
 $("#tf").onclick = e => { const { a, k, z } = e.target.dataset; if (a) { S.agg = +a; S.pan = S.bars = 0; } if (k) S.kind = k; if (z) { if (+z) S.bars = Math.max(12, Math.min(S.most, Math.round(S.seen / (z > 0 ? 1.5 : 1 / 1.5)))); else S.bars = S.pan = 0; } chart(); };
 let grip = null; const spot = e => { const r = $("#svg").getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 $("#svg").onpointerdown = e => { grip = { x: e.clientX, pan: S.pan }; $("#svg").setPointerCapture(e.pointerId); $("#ch").classList.add("drag"); };
@@ -138,4 +146,43 @@ const tk = $(".tk"), show = v => () => { S.plan = v || tk.contains(document.acti
 ["#tp", "#sl", "#mar", "#lev"].forEach(i => $(i).addEventListener("input", () => { ticket(); chart(); })); $("#ls").addEventListener("click", chart);
 const full = on => { $("#frame").classList.toggle("full", on); document.documentElement.style.overflow = on ? "hidden" : ""; $("#full").textContent = on ? "Exit full screen" : "Full screen"; $("#full").setAttribute("aria-pressed", on); chart(); }; $("#full").onclick = () => full(!$("#frame").classList.contains("full"));
 addEventListener("keydown", e => { if (e.key === "Escape") return full(false); if (/INPUT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const r = $("#frame").getBoundingClientRect(); if (r.top > innerHeight * .5 || r.bottom < innerHeight * .5) return; const k = e.key.toLowerCase(); if (k === "l" || k === "s") { S.side = k === "l" ? 1 : -1; ticket(); chart(); } else if (k === "/") { e.preventDefault(); $("#find").focus(); } });
-addEventListener("resize", chart); document.fonts.ready.then(chart); draw(); load(); setInterval(() => document.hidden || load(), 15e3); setInterval(quick, 6e3); document.addEventListener("visibilitychange", () => document.hidden || load());
+addEventListener("resize", chart); document.fonts.ready.then(chart); 
+/* Hero: one tap to be in a trade. */
+let qi = null, qs = 0, shown = 0; const qp = () => A.pos.find(p => p.k && p.k === A.quick);
+const quickId = () => qp()?.id || qi; window.quickId = quickId;
+function hottest() { const l = S.metas.filter(m => m.spark.length > 8 && !m.quiet), up = l.filter(m => m.h1 > 0).sort((a, b) => b.h1 - a.h1), rest = l.filter(m => m.h1 <= 0).sort((a, b) => b.v24h - a.v24h); return [...up, ...rest, ...S.metas.filter(m => !l.includes(m))]; }
+function hero() {
+  const p = qp(), el = $("#quick"); if (p) { const m = meta(p.id); put(el, `<p class="qh"><span class="ls3">${(m?.coins || []).slice(0, 3).map(logo).join("")}</span>You’re ${p.s > 0 ? "long" : "short"} ${esc(p.label)} ${p.l}x from ${num(p.e)}</p><div class="run" id="qrun"></div><div class="qb"><button data-q="close">Close it</button><button class="g" data-q="term">See the chart</button></div>`); return; }
+  const l = hottest(); if (!l.length) return; let m = l.find(m => m.id === qi); if (!m) { m = l[0]; qi = m.id; }
+  const mar = Math.min(500, free()); put(el, `<p class="qh"><span class="ls3">${m.coins.slice(0, 3).map(logo).join("")}</span><span>${esc(m.label)} is <span class="${cls(m.h1)}">${m.h1 >= 0 ? "up" : "down"} ${Math.abs(m.h1).toFixed(1)}%</span> this hour. Your call?</span></p>` + (mar < 1 ? `<div class="qb"><button data-q="term">Open terminal</button></div>` : `<div class="qb"><button data-q="1">Long</button><button class="s" data-q="-1">Short</button></div>`) + `<p class="qf">${usd(mar)} at 5x on paper, no wallet. <button data-q="next">Show another meta</button></p>`);
+}
+function quickRun() { const p = qp(), el = $("#qrun"); if (!p || !el) { shown = 0; return; } const g = pnl(p); shown += (g - shown) * .08; if (Math.abs(g - shown) < .005) shown = g; const t = (shown < -.004 ? "−" : shown > .004 ? "+" : "") + "$" + Math.abs(shown).toFixed(2); if (el.textContent !== t) { el.textContent = t; el.className = "run " + (Math.abs(shown) < .005 ? "" : cls(shown)); } }
+$("#quick").onclick = e => { e.stopPropagation(); const q = e.target.dataset.q; if (!q) return; if (q === "next") { const l = hottest(); qs = l.findIndex(m => m.id === qi); qi = l[(qs + 1) % l.length].id; hero(); } else if (q === "term") { const id = quickId(); if (id) pick(id); $("#terminal").scrollIntoView(); } else if (q === "close") leave(qp()); else { const m = meta(qi), g = Math.min(500, free()); if (!m || g < 1) return; const p = enter(m, +q, g, 5); A.quick = p.k; save(); S.cur = m.id; loadCandles(m.id).then(draw); hero(); } };
+
+/* Leaderboard */
+function board() {
+  const me = A.uid; put($("#rank"), S.top.length ? S.top.map((t, i) => `<li class="${t.u === me ? "me" : ""}"><b>${i + 1}</b><strong>${esc(t.n)}<small>${t.open.length ? t.open.map(o => `${o[1] > 0 ? "Long" : "Short"} ${esc(o[0])} ${o[2]}x`).join(", ") : `${t.done} ${t.done === 1 ? "trade" : "trades"} closed`}</small></strong><span>${usd(t.e)}</span><em class="${cls(t.r)}">${pct(t.r)}</em></li>`).join("") : `<li class="empty"><b>First place is open.</b>Make a trade, put your name up and hold it.</li>`);
+  if (A.name && document.activeElement !== $("#nick")) $("#nick").value = A.name; if (A.name) $("#join button").textContent = "Rename";
+}
+$("#join").onsubmit = async e => { e.preventDefault(); const name = $("#nick").value.trim(); if (name.length < 2) { $("#jn").textContent = "Use at least two characters."; return; } $("#jn").textContent = "Saving"; const r = await send({ op: "name", name }); if (r.ok) { A.name = r.name; A.uid = r.u; save(); board(); $("#jn").textContent = A.pos.some(p => p.k) || A.done.length ? `You’re in as ${r.name}. The board updates within two minutes.` : `You’re in as ${r.name}. Open a trade to show up on the board.`; } else $("#jn").textContent = r.error === "That order is not valid" ? "Pick another name. Letters, numbers, spaces, dots and dashes work." : "That didn’t save. Try again in a minute."; };
+
+/* Share card: drawn from the trade, saved as a picture. */
+let cur1 = null; const pic = c => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = "/api/logo?m=" + c.mint; setTimeout(() => ok(null), 5000); });
+async function paint(t) {
+  const c = $("#shot"), x = c.getContext("2d"), W = 1200, H = 675, win = t.g >= 0, col = win ? "#8FD6FA" : "#F2868D", r = t.g / t.mar * 100; await document.fonts.load("750 100px Arch");
+  const base = im => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#0B1117"); g.addColorStop(1, win ? "#12344A" : "#3A1B24"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const s = t.spark?.length > 1 ? [...t.spark, t.x] : [t.e, t.x], a = Math.min(...s, t.e), z = Math.max(...s, t.e), cw = W / (s.length - 1), y = v => H - 40 - (v - a) / (z - a || 1) * 330; for (let i = 1; i < s.length; i++) { const o = y(s[i - 1]), q = y(s[i]); x.fillStyle = s[i] >= s[i - 1] ? "#8FD6FA" : "#D9606B"; x.globalAlpha = .1 + .24 * i / s.length; x.beginPath(); x.roundRect((i - 1) * cw + cw * .12, Math.min(o, q), cw * .76, Math.max(5, Math.abs(q - o)), 5); x.fill(); } x.globalAlpha = 1;
+    x.textBaseline = "alphabetic"; x.textAlign = "left"; let lx = 64; (im || []).forEach((p, i) => { const R = 38; x.save(); x.beginPath(); x.arc(lx + R, 118, R, 0, 7); x.fillStyle = tint(t.coins[i].mint); x.fill(); x.clip(); if (p) { const k = Math.min(p.width, p.height); x.drawImage(p, (p.width - k) / 2, (p.height - k) / 2, k, k, lx, 118 - R, R * 2, R * 2); } else { x.fillStyle = "#fff"; x.font = "700 26px Arch"; x.textAlign = "center"; x.fillText(t.coins[i].sym.slice(0, 2), lx + R, 127); } x.restore(); x.strokeStyle = "#0B1117"; x.lineWidth = 5; x.beginPath(); x.arc(lx + R, 118, R, 0, 7); x.stroke(); lx += 54; });
+    x.fillStyle = "#EAF3F9"; x.font = "700 52px Arch"; x.fillText(`${t.s > 0 ? "Long" : "Short"} ${t.label} ${t.l}x`, lx + (im?.length ? 42 : 0), 136, W - lx - 100);
+    x.fillStyle = col; x.font = "750 220px Arch"; x.letterSpacing = "-9px"; x.fillText((r >= 0 ? "+" : "−") + (Math.abs(r) >= 1000 ? Math.round(Math.abs(r)).toLocaleString("en-US") : Math.abs(r).toFixed(1)) + "%", 52, 380, W - 110); x.letterSpacing = "0px";
+    x.fillStyle = "#EAF3F9"; x.font = "600 34px Arch"; x.fillText(`Entry ${num(t.e)}     Exit ${num(t.x)}     ${usd(t.g, 1)} on paper`, 64, 452);
+    x.strokeStyle = "#8FD6FA"; x.lineWidth = 9; x.lineJoin = "bevel"; x.beginPath(); x.moveTo(68, 612); x.lineTo(68, 568); x.lineTo(90, 590); x.lineTo(112, 568); x.lineTo(112, 612); x.stroke(); x.fillStyle = "#EAF3F9"; x.font = "750 36px Arch"; x.fillText("METAPERP", 134, 603); x.textAlign = "right"; x.fillStyle = "#C5D4DF"; x.font = "550 28px Arch"; x.fillText("Long or short the meta itself", W - 64, 602); };
+  base(null); const im = await Promise.all((t.coins || []).map(pic)); if (cur1 === t) base(im);
+}
+function share(t) { cur1 = t; $("#ct").textContent = ""; $("#card").open || $("#card").showModal(); paint(t); }
+const blob = () => new Promise(ok => $("#shot").toBlob(ok, "image/png"));
+const words = t => { const r = Math.abs(t.g / t.mar * 100).toFixed(1); return t.g >= 0 ? `${t.s > 0 ? "Longed" : "Shorted"} the whole ${t.label} meta at ${t.l}x. Up ${r}% on paper.` : `${t.s > 0 ? "Longed" : "Shorted"} the whole ${t.label} meta at ${t.l}x. Down ${r}% on paper. Someone take the other side.`; };
+const copy = async () => { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob() })]); return true; } catch { return false; } };
+$("#cx").onclick = async () => { const t = cur1, f = matchMedia("(pointer:coarse)").matches && new File([await blob()], "metaperp.png", { type: "image/png" }); if (f && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: words(t) + " " + location.origin }); return; } catch (e) { if (e.name === "AbortError") return; } } const w = window.open("about:blank", "_blank"), ok = await copy(); const u = "https://x.com/intent/post?text=" + encodeURIComponent(words(t)) + "&url=" + encodeURIComponent(location.origin); if (w) { w.opener = null; w.location = u; } else location.href = u; $("#ct").textContent = ok ? "The image is copied. Paste it into the post." : "Save the image and add it to the post."; };
+$("#cc").onclick = async () => $("#ct").textContent = await copy() ? "Copied." : "This browser can’t copy images. Save it instead."; $("#cs").onclick = async () => { const l = document.createElement("a"); l.href = URL.createObjectURL(await blob()); l.download = "metaperp.png"; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5e3); }; $("#cq").onclick = () => $("#card").close(); $("#card").onclick = e => { if (e.target === $("#card")) $("#card").close(); };
+draw(); load(); setInterval(() => document.hidden || load(), 15e3); setInterval(quick, 6e3); document.addEventListener("visibilitychange", () => document.hidden || load());
