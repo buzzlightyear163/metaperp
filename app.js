@@ -150,7 +150,7 @@ addEventListener("resize", chart); document.fonts.ready.then(chart);
 /* Hero: one tap to be in a trade. */
 let qi = null, qs = 0, shown = 0; const qp = () => A.pos.find(p => p.k && p.k === A.quick);
 const quickId = () => qp()?.id || qi; window.quickId = quickId;
-function hottest() { const l = S.metas.filter(m => m.spark.length > 8 && !m.quiet), up = l.filter(m => m.h1 > 0).sort((a, b) => b.h1 - a.h1), rest = l.filter(m => m.h1 <= 0).sort((a, b) => b.v24h - a.v24h); return [...up, ...rest, ...S.metas.filter(m => !l.includes(m))]; }
+function hottest() { const l = S.metas.filter(m => m.spark.length > 8 && !m.quiet && m.h1 < 400), up = l.filter(m => m.h1 > 0).sort((a, b) => b.h1 - a.h1), rest = l.filter(m => m.h1 <= 0).sort((a, b) => b.v24h - a.v24h); return [...up, ...rest, ...S.metas.filter(m => !l.includes(m))]; }
 function hero() {
   const p = qp(), el = $("#quick"); if (p) { const m = meta(p.id); put(el, `<p class="qh"><span class="ls3">${(m?.coins || []).slice(0, 3).map(logo).join("")}</span>You’re ${p.s > 0 ? "long" : "short"} ${esc(p.label)} ${p.l}x from ${num(p.e)}</p><div class="run" id="qrun"></div><div class="qb"><button data-q="close">Close it</button><button class="g" data-q="term">See the chart</button></div>`); return; }
   const l = hottest(); if (!l.length) return; let m = l.find(m => m.id === qi); if (!m) { m = l[0]; qi = m.id; }
