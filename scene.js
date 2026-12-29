@@ -119,7 +119,6 @@ let filled = 0; addEventListener("metas", () => { cityData(); sceneData(); tiles
 const links = [...document.querySelectorAll(".nav nav a")];
 function frame(now) {
   $("#nav").classList.toggle("on", scrollY > 40); if (seen($("#hero"))) drawCity(now); if (seen($("#how"))) scene(now); if (seen($("#end"))) pile();
-  if (seen($("#terminal")) && !still && !mob()) { const t = ease(clamp(1 - ($("#terminal").getBoundingClientRect().top - 40) / (innerHeight * .8))); $("#frame").style.transform = t > .999 ? "none" : `rotateX(${(1 - t) * 24}deg) scale(${mix(.88, 1, t)})`; }
   let at = null; links.forEach(a => { if ($(a.hash).getBoundingClientRect().top < innerHeight * .4) at = a; }); links.forEach(a => a.classList.toggle("at", a === at)); requestAnimationFrame(frame);
 }
 const tick = () => $("#clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); tick(); setInterval(tick, 2e4);
