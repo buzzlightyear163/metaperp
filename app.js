@@ -3,9 +3,15 @@ const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/
   usd = (n, s) => (Math.round(n) < 0 ? "−" : s && Math.round(n) > 0 ? "+" : "") + "$" + Math.abs(Math.round(n)).toLocaleString("en-US"),
   pct = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(1) + "%", kk = v => v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "K" : "$" + Math.round(v), cls = n => n >= 0 ? "u" : "d",
   num = n => n >= 1000 ? Math.round(n).toLocaleString("en-US") : n >= 10 ? n.toFixed(1) : n.toFixed(2);
-const S = { metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, tab: "open", px: {}, scanned: 0 };
+// Coin logos: the coin's own picture, then DexScreener's copy of it, then its first letters.
+const pics = c => { const d = `https://dd.dexscreener.com/ds-data/tokens/solana/${c.mint}.png?size=lg`, i = /^https:/.test(c.icon || "") ? c.icon : ""; return i && !/ipfs|arweave|irys/.test(i) ? [i, d] : [d, i].filter(Boolean); };
+const hue = m => [...m.slice(0, 6)].reduce((n, c) => n * 31 + c.charCodeAt() | 0, 7) >>> 0, tint = m => ["#2E6E93", "#3E8FB8", "#4B6275", "#5FA9CC", "#35505F"][hue(m) % 5];
+const logo = c => { const [a, b = ""] = pics(c); return `<span class="cl" style="--c:${tint(c.mint)}" data-l="${esc((c.sym || "?").slice(0, 2))}"><img src="${esc(a)}" data-b="${esc(b)}" alt="" loading="lazy" decoding="async"></span>`; };
+document.addEventListener("error", e => { const i = e.target; if (i.tagName !== "IMG" || !i.closest(".cl")) return; if (i.dataset.b) { i.src = i.dataset.b; i.dataset.b = ""; } else i.remove(); }, true);
+const S = { feed: [], metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, tab: "open", px: {}, scanned: 0 };
 const KEY = "metaperp1"; let A = { cash: 1e4, pos: [], done: [] };
 try { const a = JSON.parse(localStorage.getItem(KEY)); if (a && Array.isArray(a.pos) && Array.isArray(a.done) && Number.isFinite(a.cash)) A = a; } catch {}
+const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch {} };
 const meta = id => S.metas.find(m => m.id === id), cur = () => meta(S.cur) || S.metas[0];
 const mark = p => { const m = meta(p.id); return m && m.listed === p.listed ? m.level : p.last; };
@@ -36,7 +42,7 @@ function relevel(m) { let v = 0; for (const [x, u] of Object.entries(m.units)) {
 let first = true;
 async function load() {
   try {
-    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
+    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.feed = d.feed || []; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
     const old = Date.now() - d.at > 3e5; $("#st").textContent = old ? "Prices are a few minutes behind" : "Live"; $("#st").classList.toggle("ok", !old);
     if (S.cur) await loadCandles(S.cur); settle(); draw(); dispatchEvent(new CustomEvent("metas", { detail: first })); if (first) { first = false; catchUp(); quick(); }
   } catch { $("#st").textContent = "No contact with the markets. Trying again."; $("#st").classList.remove("ok"); if (first) draw(); }
@@ -87,9 +93,9 @@ function draw() {
   $("#eq").textContent = usd(A.cash + open()); $("#fr").textContent = usd(free()); const m = cur();
   if (!m) { $("#mk").innerHTML = `<div class="hd"><span>Meta</span></div><p class="none">The first metas show up here as soon as they are listed.</p>`; $("#bar").innerHTML = ""; ticket(); positions(); return; }
   const at = $("#mk").scrollTop, ax = $("#mk").scrollLeft;
-  $("#mk").innerHTML = `<div class="hd"><span>Meta</span><span>Last hour</span></div>` + S.metas.map(q => `<button class="m" data-i="${esc(q.id)}" aria-pressed="${q === m}"><div><b>${esc(q.label)}</b><small>${kk(q.v24h)} vol</small></div>${spark(q)}<div>${num(q.level)}<br><span class="${cls(q.h1)}">${pct(q.h1)}</span></div></button>`).join(""); $("#mk").scrollTop = at; $("#mk").scrollLeft = ax;
-  $("#bar").innerHTML = `<h3>${esc(m.label)}</h3><span class="px ${cls(m.h1)}">${num(m.level)}</span><dl>` + [["Last hour", `<span class="${cls(m.h1)}">${pct(m.h1)}</span>`], ["Six hours", `<span class="${cls(m.h6)}">${pct(m.h6)}</span>`], ["Volume, 24h", kk(m.v24h)], ["Coins found", m.count], ["New this hour", m.new1h]].map(a => `<div><dt>${a[0]}</dt><dd>${a[1]}</dd></div>`).join("") + "</dl>";
-  $("#bk").innerHTML = `<div class="hd"><span>What the index holds</span></div><div class="r h"><span class="n">Coin</span><span>Mcap</span><span>Weight</span></div>` + m.coins.map(c => `<a class="r" href="https://dexscreener.com/solana/${esc(c.mint)}" target="_blank" rel="noopener"><i style="width:${Math.min(100, c.w * 1.6)}%"></i><span class="n">${esc(c.name)}<em>${esc(c.mint.slice(0, 4))}</em></span><span>${kk(c.mc)}</span><span>${c.w < 1 ? "&lt;1" : Math.round(c.w)}%</span></a>`).join("");
+  $("#mk").innerHTML = `<div class="hd"><span>Meta</span><span>Last hour</span></div>` + S.metas.map(q => `<button class="m" data-i="${esc(q.id)}" aria-pressed="${q === m}">${logo(q.coins[0])}<div><b>${esc(q.label)}</b><small>${kk(q.v24h)} vol</small></div>${spark(q)}<div>${num(q.level)}<br><span class="${cls(q.h1)}">${pct(q.h1)}</span></div></button>`).join(""); $("#mk").scrollTop = at; $("#mk").scrollLeft = ax;
+  $("#bar").innerHTML = `<div class="ls3">${m.coins.slice(0, 3).map(logo).join("")}</div><h3>${esc(m.label)}</h3><span class="px ${cls(m.h1)}">${num(m.level)}</span><dl>` + [["Last hour", `<span class="${cls(m.h1)}">${pct(m.h1)}</span>`], ["Six hours", `<span class="${cls(m.h6)}">${pct(m.h6)}</span>`], ["Volume, 24h", kk(m.v24h)], ["Coins found", m.count], ["New this hour", m.new1h]].map(a => `<div><dt>${a[0]}</dt><dd>${a[1]}</dd></div>`).join("") + "</dl>";
+  put($("#bk"), `<div class="hd"><span>What the index holds</span></div><div class="r h"><span class="n">Coin</span><span>Mcap</span><span>Weight</span></div>` + m.coins.map(c => `<a class="r" href="https://dexscreener.com/solana/${esc(c.mint)}" target="_blank" rel="noopener"><i style="width:${Math.min(100, c.w * 1.6)}%"></i><span class="n">${logo(c)}${esc(c.name)}<em>${esc(c.mint.slice(0, 4))}</em></span><span>${kk(c.mc)}</span><span>${c.w < 1 ? "&lt;1" : Math.round(c.w)}%</span></a>`).join(""));
   ticket(); positions(); chart();
 }
 function positions() {
