@@ -45,8 +45,8 @@ function sceneData() {
   const top = S.metas.slice(0, 10), keep = M && top.find(m => m.id === M.id); M = keep || top.filter(m => m.spark.length > 11).sort((a, b) => Math.min(6, b.coins.length) - Math.min(6, a.coins.length))[0] || top[0]; if (!M) return;
   G = [M, ...top.filter(m => m !== M)].slice(0, 6); const used = new Set(), out = []; let s = 0;
   G.forEach((m, g) => m.coins.slice(0, g ? 6 : 7).forEach((c, k) => { if (!used.has(c.mint)) { used.add(c.mint); out.push({ g, k, c, s: hue(c.mint) % 9973 }); } }));
-  S.feed.filter(c => !used.has(c.mint)).slice(0, mob() ? 14 : 34).forEach(c => out.push({ g: -1, k: 0, c, s: hue(c.mint) % 9973 })); dots = out; [...dots].sort((a, b) => a.s - b.s).forEach((d, i) => { d.x = (i * .618034) % 1; d.f = (i * .7548777) % 1; });
-  dots.forEach(d => d.r = clamp(13 + Math.log10(Math.max(1, d.c.mc / 1e4)) * 11, 17, 46));
+  S.feed.filter(c => !used.has(c.mint)).slice(0, mob() ? 14 : 34).forEach(c => out.push({ g: -1, k: 0, c, s: hue(c.mint) % 9973 })); dots = out; [...dots].sort((a, b) => a.s - b.s).forEach((d, i) => { d.x = (.5 + i * .7548777) % 1; d.f = (.5 + i * .5698403) % 1; });
+  dots.forEach(d => d.r = clamp(13 + Math.log10(Math.max(1, d.c.mc / 1e4)) * 10, 17, 41));
   const up = M.h1 >= 0, e = M.level / (1 + M.h1 / 100), n = esc(M.label); M.side = up ? 1 : -1; M.from = e; M.g = Math.max(-1, M.side * (M.level / e - 1) * 5) * 500;
   put($("#s2"), `Names and tickers are matched every minute. Right now ${M.count} coins tell the ${n} story, copies included.`);
   put($("#s4"), `${n} is at ${num(M.level)}, ${pct(M.h1)} in the last hour. One line instead of ${M.count} charts.`);
