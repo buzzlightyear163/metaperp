@@ -6,18 +6,18 @@
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"></head>
 <body>
 <header class="nav" id="nav"><a class="logo" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V4l9 9 9-9v16" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="bevel"/></svg>METAPERP</a>
-<nav><a href="#terminal">Terminal</a><a href="#how">How it works</a><a href="#metas">Metas</a><a href="#board">Leaderboard</a><a href="#faq">Questions</a></nav>
+<nav><a href="#terminal">Terminal</a><a href="#how">How it works</a><a href="#metas">Metas</a><a href="#board">Prizes</a><a href="#faq">Questions</a></nav>
 <div class="nr"><a id="xl" hidden target="_blank" rel="noopener">X</a><a class="btn sm" href="#terminal">Open terminal</a></div></header>
 <main id="top">
 <section class="hero" id="hero"><canvas id="city" aria-hidden="true"></canvas>
 <div class="ht"><h1>Long or short<br>the meta itself.</h1>
-<p>Every trending theme on Solana is one live index. Go long the ones heating up. Short the ones that are done.</p>
+<p>Every trending theme on Solana is one live index. Trade it on paper. Every hour, the three best traders split 70% of our creator fees in SOL.</p>
 <div class="quick" id="quick" aria-live="polite"><p class="qh">Finding the hottest meta</p></div></div>
 </section>
 <div class="tape" id="tape" aria-hidden="true"><div></div></div>
 
 <section class="ts" id="terminal"><h2 class="vh">Terminal</h2><div class="frame" id="frame">
-<div class="tb"><b>Terminal</b><span class="st" id="st" role="status">Connecting</span><div class="acc"><span class="hk">Keys: <kbd>L</kbd> long <kbd>S</kbd> short <kbd>/</kbd> search</span><span>Equity<b id="eq">$10,000</b></span><span>Free margin<b id="fr">$10,000</b></span><span class="paper">Paper trading</span><button id="full" aria-pressed="false">Full screen</button></div></div>
+<div class="tb"><b>Terminal</b><span class="st" id="st" role="status">Connecting</span><div class="acc"><span class="hk">Keys: <kbd>L</kbd> long <kbd>S</kbd> short <kbd>/</kbd> search</span><span>Equity<b id="eq">$10,000</b></span><span>Free margin<b id="fr">$10,000</b></span><a class="paper" href="#board">Round ends <b class="left">--:--</b></a><button id="full" aria-pressed="false">Full screen</button></div></div>
 <div class="term"><section class="mk" aria-label="Metas"><div class="mkc"><input id="find" type="search" placeholder="Search meta or coin" aria-label="Search meta or coin" autocomplete="off"><div id="sort" role="group" aria-label="Sort"><button data-o="vol" aria-pressed="true">Volume</button><button data-o="up" aria-pressed="false">Up</button><button data-o="down" aria-pressed="false">Down</button></div></div><div id="mk"></div></section><section class="bar" id="bar"></section>
 <section class="ch" id="ch"><div class="tf" id="tf"><button data-a="1" aria-pressed="false">5m</button><button data-a="3" aria-pressed="true">15m</button><button data-a="12" aria-pressed="false">1h</button><i></i><button data-k="c" aria-pressed="true">Candles</button><button data-k="l" aria-pressed="false">Line</button><i></i><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button><button data-z="0" id="reset" hidden>Reset</button><span id="ohlc"></span></div><svg id="svg" role="img"></svg></section>
 <aside class="right"><div class="tk"><div class="crowd" id="crowd"></div><div class="ls" id="ls"><button data-s="1">Long</button><button data-s="-1">Short</button></div>
@@ -36,17 +36,23 @@
 
 <section class="map" id="metas"><div class="mh"><h2>What Solana is trading now</h2><p id="scan"></p></div><div id="tiles"></div></section>
 
-<section class="board" id="board"><div class="bh"><h2>Best calls this week</h2><p>Everyone starts with $10,000 on paper. The board starts over every Monday.</p>
-<form id="join"><label for="nick">Your name on the board</label><div class="inp"><input id="nick" maxlength="16" autocomplete="off" placeholder="Pick a name"><button class="btn sm">Join</button></div><p id="jn" aria-live="polite">Your trades from this browser count from the first one.</p></form></div><ol id="rank"></ol></section>
+<section class="board" id="board"><div class="bh"><h2>Every hour, the top three get paid.</h2>
+<div class="pot"><div><span id="pl">In the pot</span><strong id="pv"></strong></div><div><span>Round ends in</span><strong class="left">--:--</strong></div></div>
+<ol class="cut"><li><b>50%</b>First</li><li><b>30%</b>Second</li><li><b>20%</b>Third</li></ol>
+<p id="pn"></p>
+<form id="join"><label for="nick">Name on the board</label><div class="inp"><input id="nick" maxlength="16" autocomplete="off" placeholder="Pick a name"></div><label for="wal">Solana wallet for the prize</label><div class="inp"><input id="wal" maxlength="44" autocomplete="off" spellcheck="false" placeholder="Paste your address"><button class="btn sm">Join</button></div><p id="jn" aria-live="polite">Only the address. Never connect a wallet or share a key.</p></form></div>
+<div class="bl"><h3>This hour</h3><ol id="rank"></ol><div id="past"></div></div></section>
 
 <section class="faq" id="faq"><h2>Questions</h2><div>
-<details><summary>Is this real money?</summary><p>No. You start with $10,000 on paper and can’t deposit or withdraw anything. Your account is saved in this browser. Trades are also sent without your name, to count longs and shorts.</p></details>
+<details><summary>Is this real money?</summary><p>The trading is not. You start every hour with $10,000 on paper and can’t deposit anything. The prizes are real SOL.</p></details>
+<details><summary>How do I win?</summary><p>Be one of the three best traders when the hour ends, and be in profit. You need a name and a Solana wallet on the board, and that wallet has to hold at least 100,000 $METAPERP when the round is paid. If fewer than three qualify, the rest of the pot moves to the next hour.</p></details>
+<details><summary>Where does the pot come from?</summary><p>70% of the creator fees from every $METAPERP trade go to the pot wallet through pump.fun’s fee sharing. The pot is paid out automatically after each hour, and every payment is linked on this page. A pot under 0.02 SOL moves to the next hour.</p></details>
 <details><summary>Where do the prices come from?</summary><p>From live market data for each coin in the basket, through DexScreener and Jupiter. Open positions and the meta you are looking at update every few seconds.</p></details>
 <details><summary>How is an index calculated?</summary><p>Up to ten coins go into a basket, weighted by 24-hour volume with a limit of 40% per coin, or 60% when there are only two. The basket is reset every hour. An index is set to 100 when it is listed, and candles from before that are rebuilt from the coins’ own prices.</p></details>
 <details><summary>When does a meta get listed?</summary><p>When at least two living coins share the same story, with $100K in market cap and $100K in daily volume between them. A meta that dies or goes quiet is delisted, and open positions settle at its last index value.</p></details>
 <details><summary>Can I get liquidated?</summary><p>Yes, unless a stop loss closes you first. If the index moves far enough against you, the margin for that position is gone. The liquidation level is shown before you open.</p></details>
-<details><summary>Can I cheat the leaderboard?</summary><p>Not with a faster price feed. The board fills every order at the next minute’s index value, so your number there can differ from the one in the terminal, most of all in a fast meta.</p></details>
-<details><summary>What is $METAPERP?</summary><p>The coin behind the project. The terminal is free for everyone, and you don’t need the coin to trade on paper.</p></details></div></section>
+<details><summary>Can I cheat the leaderboard?</summary><p>The server prices every order itself, a few seconds after you click, so a faster price feed does not help. Your entry can move slightly while that happens. One wallet can only win one place.</p></details>
+<details><summary>What is $METAPERP?</summary><p>The coin that fills the pot. Every trade of it pays creator fees, and 70% of those go to the best traders each hour. You can use the terminal without it, but you need to hold it to win.</p></details></div></section>
 
 <section class="end" id="end"><canvas id="pile" aria-hidden="true"></canvas><div class="et"><h2>Every meta ends.<br>Pick your side first.</h2><a class="btn dark" href="#terminal">Open terminal</a><div id="ca"></div></div></section></main>
 <dialog id="card"><canvas id="shot" width="1200" height="675"></canvas><div class="cb"><button class="btn sm" id="cx">Post on X</button><button class="btn sm ghost" id="cc">Copy image</button><button class="btn sm ghost" id="cs">Save image</button><button class="btn sm ghost" id="cq">Close</button></div><p id="ct" aria-live="polite"></p></dialog>

@@ -8,7 +8,7 @@ const pics = c => { const d = `https://dd.dexscreener.com/ds-data/tokens/solana/
 const hue = m => [...m.slice(0, 6)].reduce((n, c) => n * 31 + c.charCodeAt() | 0, 7) >>> 0, tint = m => ["#2E6E93", "#3E8FB8", "#4B6275", "#5FA9CC", "#35505F"][hue(m) % 5];
 const logo = c => { const [a, b = ""] = pics(c); return `<span class="cl" style="--c:${tint(c.mint)}" data-l="${esc((c.sym || "?").slice(0, 2))}"><img src="${esc(a)}" data-b="${esc(b)}" alt="" loading="lazy" decoding="async"></span>`; };
 document.addEventListener("error", e => { const i = e.target; if (i.tagName !== "IMG" || !i.closest(".cl")) return; if (i.dataset.b) { i.src = i.dataset.b; i.dataset.b = ""; } else i.remove(); }, true);
-const S = { crowd: {}, top: [], players: 0, feed: [], metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, kind: "c", bars: 0, pan: 0, find: "", sort: "vol", plan: false, tab: "open", px: {}, scanned: 0 };
+const S = { rules: { hold: 1e5, share: 70, split: [50, 30, 20] }, pot: null, last: null, crowd: {}, top: [], players: 0, feed: [], metas: [], closed: [], candles: {}, cur: null, side: 1, lev: 5, agg: 3, hov: null, kind: "c", bars: 0, pan: 0, find: "", sort: "vol", plan: false, tab: "open", px: {}, scanned: 0 };
 const KEY = "metaperp1"; let A = { cash: 1e4, pos: [], done: [] };
 try { const a = JSON.parse(localStorage.getItem(KEY)); if (a && Array.isArray(a.pos) && Array.isArray(a.done) && Number.isFinite(a.cash)) A = a; } catch {}
 const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
@@ -23,8 +23,11 @@ function stopped(p, hi, lo) {
   const L = p.l === 1 && p.s > 0 ? 0 : liq(p.e, p.s, p.l), under = v => p.s > 0 ? lo <= v : hi >= v, over = v => p.s > 0 ? hi >= v : lo <= v;
   if (p.sl && under(p.sl)) return [p.sl, "Stop loss"]; if (L && under(L)) return [L, "Liquidated"]; if (p.tp && over(p.tp)) return [p.tp, "Take profit"]; return null;
 }
+// A round is one hour. When it ends, open positions settle and the account starts over at $10,000.
+const HOUR = 36e5, hourNow = () => Math.floor(Date.now() / HOUR);
+function turn() { if (A.rd === hourNow()) return false; const had = A.rd != null && (A.pos.length || A.cash !== 1e4); while (A.pos.length) finish(A.pos[0], mark(A.pos[0]), "Round over"); const g = A.cash - 1e4; A.cash = 1e4; A.rd = hourNow(); A.quick = null; save(); if (had) note(`Round over. You finished ${usd(g, 1)}. Everyone starts again at $10,000.`); return true; }
 function settle() {
-  let hit = false;
+  let hit = turn();
   for (const p of [...A.pos]) {
     const m = meta(p.id);
     if (!m || m.listed !== p.listed) { const c = S.closed.find(c => c.id === p.id && c.listed === p.listed); finish(p, c?.level ?? p.last, "Delisted"); hit = true; continue; }
@@ -35,6 +38,7 @@ const h = stopped(p, m.level, m.level); if (h) { finish(p, ...h); hit = true; }
 }
 // A position can be liquidated while the page is closed, so the candles since it was opened are checked on the way back in.
 async function catchUp() {
+  if (turn()) draw();
   for (const id of new Set(A.pos.map(p => p.id))) {
     await loadCandles(id); const c = S.candles[id]; if (!c) continue;
 for (const p of A.pos.filter(p => p.id === id)) for (const k of c) if (k[0] * 6e4 > p.t) { const h = stopped(p, k[2], k[3]); if (h) { finish(p, ...h); break; } }
@@ -47,7 +51,7 @@ function relevel(m) { let v = 0; for (const [x, u] of Object.entries(m.units)) {
 let first = true;
 async function load() {
   try {
-    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.feed = d.feed || []; S.crowd = d.crowd || {}; S.top = d.top || []; S.players = d.players || 0; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
+    const d = await json("/api/markets"); S.metas = d.metas; S.closed = d.closed || []; S.scanned = d.scanned; S.feed = d.feed || []; S.crowd = d.crowd || {}; S.top = d.top || []; S.players = d.players || 0; S.pot = d.pot; S.last = d.last; S.rules = d.rules || S.rules; S.metas.forEach(relevel); if (!meta(S.cur)) S.cur = S.metas[0]?.id;
     const old = Date.now() - d.at > 3e5; $("#st").textContent = old ? "Prices are a few minutes behind" : "Live"; $("#st").classList.toggle("ok", !old);
     if (S.cur) await loadCandles(S.cur); settle(); draw(); dispatchEvent(new CustomEvent("metas", { detail: first })); if (first) { first = false; catchUp(); quick(); }
   } catch { $("#st").textContent = "No contact with the markets. Trying again."; $("#st").classList.remove("ok"); if (first) draw(); }
@@ -123,7 +127,7 @@ function positions() {
   put($("#pos"), h);
 }
 async function pick(id, side) { S.cur = id; S.hov = null; S.pan = 0; S.bars = 0; if (side) S.side = side; draw(); await loadCandles(id); draw(); quick(); }
-let nt; const note = t => { $("#fine").textContent = t; clearTimeout(nt); nt = setTimeout(() => $("#fine").textContent = "Paper money. No wallet needed.", 5000); };
+let nt; const note = t => { $("#fine").textContent = t; clearTimeout(nt); nt = setTimeout(() => $("#fine").textContent = "Paper money. Real SOL for the top three.", 5000); };
 $("#mk").onclick = e => { const b = e.target.closest(".m"); if (b) pick(b.dataset.i); };
 $("#ls").onclick = e => { if (e.target.dataset.s) { S.side = +e.target.dataset.s; ticket(); } };
 $("#mar").oninput = ticket; $("#lev").oninput = e => { S.lev = +e.target.value; ticket(); };
@@ -131,8 +135,16 @@ $("#q").onclick = e => { if (e.target.dataset.p) { $("#mar").value = Math.floor(
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 if (!A.secret) { A.secret = rid() + rid() + rid(); save(); }
 const send = o => fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: A.secret, ...o }), keepalive: true }).then(async r => ({ ok: r.ok, ...await r.json() })).catch(() => ({ ok: false }));
-function enter(m, s, mar, l, tp = 0, sl = 0) { const p = { k: rid(), id: m.id, listed: m.listed, label: m.label, s, mar, l, e: m.level, last: m.level, t: Date.now(), tp: tp && tp * s > -1 ? m.level * (1 + s * tp) : 0, sl: sl ? m.level * (1 - s * sl) : 0 }; A.pos.unshift(p); S.tab = "open"; save(); send({ op: "open", k: p.k, id: m.id, side: s, mar, lev: l, tp, sl }); draw(); quick(); return p; }
-function leave(p) { if (!A.pos.includes(p)) return; if (p.k) send({ op: "close", k: p.k }); finish(p, mark(p), "Closed"); save(); draw(); share(A.done[0]); }
+// The server prices the order a moment later. The account here then takes over that price, so it matches the board.
+let sending = Promise.resolve(); const order = o => sending = sending.then(() => send(o)).then(r => { if (r.u) A.uid = r.u; if (!r.ok) note(r.error ? r.error + ". This trade is not on the board." : "No contact with the board. This trade is not on it."); return r; });
+function enter(m, s, mar, l, tp = 0, sl = 0) {
+  turn(); const at = (p, e) => Object.assign(p, { e, tp: tp && tp * s > -1 ? e * (1 + s * tp) : 0, sl: sl ? e * (1 - s * sl) : 0 }), p = at({ k: rid(), id: m.id, listed: m.listed, label: m.label, s, mar, l, last: m.level, t: Date.now() }, m.level); A.pos.unshift(p); S.tab = "open"; save();
+  order({ op: "open", k: p.k, id: m.id, side: s, mar, lev: l, tp, sl }).then(r => { if (r.v && r.ls === p.listed && A.pos.includes(p)) { at(p, r.v); save(); draw(); } }); draw(); quick(); return p;
+}
+function leave(p) {
+  if (!A.pos.includes(p)) return; const rd = A.rd; finish(p, mark(p), "Closed"); const d = A.done[0]; save(); draw(); share(d);
+  if (p.k) order({ op: "close", k: p.k, id: p.id }).then(r => { if (!r.v || r.ls !== p.listed || rd !== A.rd) return; const g = pnl(p, r.v); A.cash += g - d.g; Object.assign(d, { g, x: r.v, e: p.e }); save(); draw(); if (cur1 === d) paint(d); });
+}
 $("#go").onclick = () => { const m = cur(), g = margin(); if (!m || g < 1) return; const p = enter(m, S.side, g, S.lev, pc("#tp"), pc("#sl")); note(`Opened ${p.s > 0 ? "long" : "short"} ${p.label} ${p.l}x at ${num(p.e)}.`); };
 $("#pos").onclick = e => { const { x, t, y } = e.target.dataset; if (t) { S.tab = t; positions(); } else if (x) leave(A.pos[+x]); else if (y) share(A.done[+y]); };
 $("#tf").onclick = e => { const { a, k, z } = e.target.dataset; if (a) { S.agg = +a; S.pan = S.bars = 0; } if (k) S.kind = k; if (z) { if (+z) S.bars = Math.max(12, Math.min(S.most, Math.round(S.seen / (z > 0 ? 1.5 : 1 / 1.5)))); else S.bars = S.pan = 0; } chart(); };
@@ -154,17 +166,28 @@ function hottest() { const l = S.metas.filter(m => m.spark.length > 8 && !m.quie
 function hero() {
   const p = qp(), el = $("#quick"); if (p) { const m = meta(p.id); put(el, `<p class="qh"><span class="ls3">${(m?.coins || []).slice(0, 3).map(logo).join("")}</span>You’re ${p.s > 0 ? "long" : "short"} ${esc(p.label)} ${p.l}x from ${num(p.e)}</p><div class="run" id="qrun"></div><div class="qb"><button data-q="close">Close it</button><button class="g" data-q="term">See the chart</button></div>`); return; }
   const l = hottest(); if (!l.length) return; let m = l.find(m => m.id === qi); if (!m) { m = l[0]; qi = m.id; }
-  const mar = Math.min(500, free()); put(el, `<p class="qh"><span class="ls3">${m.coins.slice(0, 3).map(logo).join("")}</span><span>${esc(m.label)} is <span class="${cls(m.h1)}">${m.h1 >= 0 ? "up" : "down"} ${Math.abs(m.h1).toFixed(1)}%</span> this hour. Your call?</span></p>` + (mar < 1 ? `<div class="qb"><button data-q="term">Open terminal</button></div>` : `<div class="qb"><button data-q="1">Long</button><button class="s" data-q="-1">Short</button></div>`) + `<p class="qf">${usd(mar)} at 5x on paper, no wallet. <button data-q="next">Show another meta</button></p>`);
+  const mar = Math.min(500, free()); put(el, `<p class="qh"><span class="ls3">${m.coins.slice(0, 3).map(logo).join("")}</span><span>${esc(m.label)} is <span class="${cls(m.h1)}">${m.h1 >= 0 ? "up" : "down"} ${Math.abs(m.h1).toFixed(1)}%</span> this hour. Your call?</span></p>` + (mar < 1 ? `<div class="qb"><button data-q="term">Open terminal</button></div>` : `<div class="qb"><button data-q="1">Long</button><button class="s" data-q="-1">Short</button></div>`) + `<p class="qf">${usd(mar)} at 5x on paper. Round ends in <b class="left"></b>. <button data-q="next">Show another meta</button></p>`);
 }
 function quickRun() { const p = qp(), el = $("#qrun"); if (!p || !el) { shown = 0; return; } const g = pnl(p); shown += (g - shown) * .08; if (Math.abs(g - shown) < .005) shown = g; const t = (shown < -.004 ? "−" : shown > .004 ? "+" : "") + "$" + Math.abs(shown).toFixed(2); if (el.textContent !== t) { el.textContent = t; el.className = "run " + (Math.abs(shown) < .005 ? "" : cls(shown)); } }
 $("#quick").onclick = e => { e.stopPropagation(); const q = e.target.dataset.q; if (!q) return; if (q === "next") { const l = hottest(); qs = l.findIndex(m => m.id === qi); qi = l[(qs + 1) % l.length].id; hero(); } else if (q === "term") { const id = quickId(); if (id) pick(id); $("#terminal").scrollIntoView(); } else if (q === "close") leave(qp()); else { const m = meta(qi), g = Math.min(500, free()); if (!m || g < 1) return; const p = enter(m, +q, g, 5); A.quick = p.k; save(); S.cur = m.id; loadCandles(m.id).then(draw); hero(); } };
 
-/* Leaderboard */
+/* Rounds and prizes */
+const sol = n => (n >= 100 ? n.toFixed(1) : n >= 1 ? n.toFixed(2) : n.toFixed(3)) + " SOL", clock = r => new Date((r + 1) * HOUR).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), short = w => w.slice(0, 4) + "…" + w.slice(-4);
 function board() {
-  const me = A.uid; put($("#rank"), S.top.length ? S.top.map((t, i) => `<li class="${t.u === me ? "me" : ""}"><b>${i + 1}</b><strong>${esc(t.n)}<small>${t.open.length ? t.open.map(o => `${o[1] > 0 ? "Long" : "Short"} ${esc(o[0])} ${o[2]}x`).join(", ") : `${t.done} ${t.done === 1 ? "trade" : "trades"} closed`}</small></strong><span>${usd(t.e)}</span><em class="${cls(t.r)}">${pct(t.r)}</em></li>`).join("") : `<li class="empty"><b>First place is open.</b>Make a trade, put your name up and hold it.</li>`);
-  if (A.name && document.activeElement !== $("#nick")) $("#nick").value = A.name; if (A.name) $("#join button").textContent = "Rename";
+  const me = A.uid, P = S.pot, on = P && P.sol > 0, win = []; const seen = new Set(); S.top.forEach((t, i) => { if (win.length < 3 && t.w && t.r > 0 && !seen.has(t.w)) { win.push(i); seen.add(t.w); } });
+  $("#pl").textContent = P ? "In the pot" : "Goes to the pot"; $("#pv").textContent = P ? sol(P.sol) : S.rules.share + "%"; put($("#pn"), P ? `${P.locked ? `${P.share}% of creator fees, locked in pump.fun’s fee sharing.` : `${S.rules.share}% of creator fees.`} <a href="https://solscan.io/account/${esc(P.wallet)}" target="_blank" rel="noopener">See the pot wallet</a>${P.sum ? `. ${sol(P.sum)} paid so far` : ""}` : "Of all creator fees from $METAPERP. Paid in SOL, straight to the winners’ wallets.");
+  put($("#rank"), S.top.length ? S.top.slice(0, 10).map((t, i) => { const w = win.indexOf(i), cash = w >= 0 && on ? sol(P.sol * S.rules.split[w] / 100) : ""; return `<li class="${t.u === me ? "me" : ""}"><b>${i + 1}</b><strong>${esc(t.n)}<small>${t.open.length ? t.open.map(o => `${o[1] > 0 ? "Long" : "Short"} ${esc(o[0])} ${o[2]}x`).join(", ") : `${t.done} ${t.done === 1 ? "trade" : "trades"} closed`}</small></strong><span>${cash ? `<i>${cash}</i>` : t.w ? usd(t.e) : "No wallet yet"}</span><em class="${cls(t.r)}">${pct(t.r)}</em></li>`; }).join("") : `<li class="empty"><b>First place is open.</b>Make a trade, add your name and wallet, and hold it until the hour is up.</li>`);
+  const past = (P?.past || []).filter(p => p.win.length).slice(0, 4), L = S.last?.top.filter(t => t.r > 0) || [];
+  put($("#past"), past.length ? `<h3>Paid out</h3><ul>` + past.map(p => `<li><b>${clock(p.r)}</b><span>${p.win.map(w => `${esc(w.n)} <i>${sol(w.sol)}</i>`).join(", ")}</span><a href="https://solscan.io/tx/${esc(p.sig)}" target="_blank" rel="noopener">See payment</a></li>`).join("") + "</ul>" : L.length ? `<h3>Last hour</h3><ul>` + `<li><b>${clock(S.last.r)}</b><span>${L.map(t => `${esc(t.n)} <i>${pct(t.r)}</i>`).join(", ")}</span></li></ul>` : "");
+  for (const [i, v] of [["#nick", A.name], ["#wal", A.wallet]]) if (v && !$(i).value && document.activeElement !== $(i)) $(i).value = v; if (A.name) $("#join button").textContent = "Save";
 }
-$("#join").onsubmit = async e => { e.preventDefault(); const name = $("#nick").value.trim(); if (name.length < 2) { $("#jn").textContent = "Use at least two characters."; return; } $("#jn").textContent = "Saving"; const r = await send({ op: "name", name }); if (r.ok) { A.name = r.name; A.uid = r.u; save(); board(); $("#jn").textContent = A.pos.some(p => p.k) || A.done.length ? `You’re in as ${r.name}. The board updates within two minutes.` : `You’re in as ${r.name}. Open a trade to show up on the board.`; } else $("#jn").textContent = r.error === "That order is not valid" ? "Pick another name. Letters, numbers, spaces, dots and dashes work." : "That didn’t save. Try again in a minute."; };
+function tickRound() { const s = Math.ceil((HOUR - Date.now() % HOUR) / 1e3), t = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); document.querySelectorAll(".left").forEach(e => { e.textContent = t; e.classList.toggle("hot", s <= 300); }); if (S.metas.length && turn()) draw(); }
+setInterval(tickRound, 1e3);
+$("#join").onsubmit = async e => {
+  e.preventDefault(); const say = t => $("#jn").textContent = t, name = $("#nick").value.trim(), wallet = $("#wal").value.trim(); if (name.length < 2) return say("The name needs at least two characters."); if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return say("That is not a Solana address. Copy it from your wallet and paste it here.");
+  say("Saving"); const r = await send({ op: "name", name, wallet }); if (!r.ok) return say(r.error === "That order is not valid" ? "Check the name and the address. Names can use letters, numbers, spaces, dots and dashes." : "That didn’t save. Try again in a minute.");
+  Object.assign(A, { name: r.name, wallet, uid: r.u }); save(); board(); say(A.pos.length ? `You’re in as ${r.name}. Prizes go to ${short(wallet)}.` : `Saved. Open a trade to show up on the board. Prizes go to ${short(wallet)}.`);
+};
 
 /* Share card: drawn from the trade, saved as a picture. */
 let cur1 = null; const pic = c => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = "/api/logo?m=" + c.mint; setTimeout(() => ok(null), 5000); });
@@ -185,4 +208,4 @@ const words = t => { const r = Math.abs(t.g / t.mar * 100).toFixed(1); return t.
 const copy = async () => { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob() })]); return true; } catch { return false; } };
 $("#cx").onclick = async () => { const t = cur1, f = matchMedia("(pointer:coarse)").matches && new File([await blob()], "metaperp.png", { type: "image/png" }); if (f && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: words(t) + " " + location.origin }); return; } catch (e) { if (e.name === "AbortError") return; } } const w = window.open("about:blank", "_blank"), ok = await copy(); const u = "https://x.com/intent/post?text=" + encodeURIComponent(words(t)) + "&url=" + encodeURIComponent(location.origin); if (w) { w.opener = null; w.location = u; } else location.href = u; $("#ct").textContent = ok ? "The image is copied. Paste it into the post." : "Save the image and add it to the post."; };
 $("#cc").onclick = async () => $("#ct").textContent = await copy() ? "Copied." : "This browser can’t copy images. Save it instead."; $("#cs").onclick = async () => { const l = document.createElement("a"); l.href = URL.createObjectURL(await blob()); l.download = "metaperp.png"; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5e3); }; $("#cq").onclick = () => $("#card").close(); $("#card").onclick = e => { if (e.target === $("#card")) $("#card").close(); };
-draw(); load(); setInterval(() => document.hidden || load(), 15e3); setInterval(quick, 6e3); document.addEventListener("visibilitychange", () => document.hidden || load());
+tickRound(); draw(); load(); setInterval(() => document.hidden || load(), 15e3); setInterval(quick, 6e3); document.addEventListener("visibilitychange", () => document.hidden || load());
